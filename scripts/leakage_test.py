@@ -1,4 +1,4 @@
-"""Point-in-time verification (reviewer point 4).
+"""Point-in-time verification.
 
 Rebuild every case table after physically deleting all raw data later than step T, and
 check that each feature of every case at step <= T is identical to the feature computed

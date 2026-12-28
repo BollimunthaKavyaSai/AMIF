@@ -12,9 +12,7 @@ import copy
 import time
 
 import numpy as np
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
+import scipy.sparse as sp
 from catboost import CatBoostClassifier
 from lightgbm import LGBMClassifier
 from sklearn.ensemble import IsolationForest, RandomForestClassifier
@@ -24,7 +22,14 @@ from xgboost import XGBClassifier
 
 from amifx.config import N_THREADS
 
-torch.set_num_threads(N_THREADS)
+try:                                   # PyTorch is needed only for the MLP, GCN, GraphSAGE and GAT baselines
+    import torch
+    import torch.nn as nn
+    import torch.nn.functional as F
+    torch.set_num_threads(N_THREADS)
+except (ImportError, OSError):
+    from types import SimpleNamespace
+    torch, F, nn = None, None, SimpleNamespace(Module=object)
 
 
 def _lgbm(seed, n=150, lr=0.1):
@@ -151,6 +156,47 @@ class MLP(Learner):
             return torch.sigmoid(self.m_net(X).squeeze(-1)).numpy().astype("float32")
 
 
+def forward_blocks(steps, k=6):
+    """Contiguous, chronologically ordered blocks of time steps (the first block is burn-in)."""
+    u = np.unique(steps)
+    return [b for b in np.array_split(u, min(k, len(u))) if len(b)]
+
+
+class SIGN(Learner):
+    """SIGN (Frasca et al., 2020): an MLP on [X, AX, A^2 X] with label-free within-step propagation (mean
+    aggregator). scikit-learn MLP: 128-64 units, Adam, 15 epochs. Scaler and MLP are fitted on training rows only."""
+    family = "gnn"
+
+    def __init__(self, name="SIGN", view="std", seed=0, epochs=15):
+        super().__init__(seed)
+        self.name, self.view, self.epochs = name, view, epochs
+
+    def _H(self, D):
+        import scipy.sparse as sp
+        key = ("signH", self.view)
+        if key not in D._cache:
+            x = D.X(self.view, transform=True); i, j = D.neighbours()
+            A = sp.coo_matrix((np.ones(len(i), "float32"), (i, j)), shape=(D.n, D.n)).tocsr()
+            A = sp.diags((1 / np.maximum(np.bincount(i, minlength=D.n), 1)).astype("float32")) @ A
+            ax = A @ x
+            D._cache[key] = np.hstack([x, ax, A @ ax]).astype("float32")
+        return D._cache[key]
+
+    def fit(self, D, tr, y, t, w=None):
+        from sklearn.neural_network import MLPClassifier
+        if self._single_class(y):
+            return
+        H = self._H(D)[tr]
+        self.m_scaler = StandardScaler().fit(H)
+        self.m_model = MLPClassifier((128, 64), batch_size=1024, learning_rate_init=1e-3, alpha=1e-5, max_iter=self.epochs,
+                                     random_state=self.seed).fit(np.clip(self.m_scaler.transform(H), -8, 8), y)
+
+    def predict(self, D, idx):
+        if getattr(self, "m_const", None) is not None:
+            return np.full(len(idx), self.m_const, "float32")
+        return self.m_model.predict_proba(np.clip(self.m_scaler.transform(self._H(D)[idx]), -8, 8))[:, 1].astype("float32")
+
+
 # ----------------------------------------------------------------------------- AMIF-X specific agents
 class AnomalyAgent(Learner):
     """Isolation Forest fitted on cases verified as licit; score mapped to a probability
@@ -195,11 +241,11 @@ class GraphAgent(Learner):
     def _H(self, D):
         key = ("sageH", self.view)
         if key not in D._cache:
-            x = torch.tensor(D.X(self.view, transform=True))
-            A = D.norm_adj()
-            with torch.no_grad():
-                ax = torch.sparse.mm(A, x); a2x = torch.sparse.mm(A, ax)
-            D._cache[key] = torch.cat([x, ax, a2x], 1).numpy()
+            x = D.X(self.view, transform=True); i, j = D.neighbours()
+            deg = np.bincount(i, minlength=D.n).astype("float32")
+            A = sp.coo_matrix((1 / np.maximum(deg[i], 1), (i, j)), shape=(D.n, D.n)).tocsr().astype("float32")
+            ax = A @ x
+            D._cache[key] = np.hstack([x, ax, A @ ax]).astype("float32")
         return D._cache[key]
 
     def fit(self, D, tr, y, t, w=None):
@@ -242,8 +288,14 @@ class NeighbourRiskAgent(Learner):
     """Risk propagation: aggregates the Transaction-view risk of graph neighbours (labelled
     or not) and combines it with the case's own risk and structure. Training rows use
     out-of-fold neighbour risks (folds = groups of time steps), so the agent never sees
-    in-sample scores. Labels of neighbours are never used."""
+    in-sample scores. Labels of neighbours are never used.
+
+    crossfit = "cyclic"  : time step k goes to fold k mod 3; every fold is scored by a model of the other two folds.
+    crossfit = "forward" : a step is only ever scored by a model of earlier labels. Historical steps use expanding
+                           contiguous blocks (first block = burn-in, not used for training the second stage); stream
+                           steps keep the risk that the deployed first stage produced when the step arrived."""
     family = "graph"
+    crossfit = "forward"
 
     def __init__(self, name="NeighbourRisk", seed=0, base_view="tx", own_view="gs"):
         super().__init__(seed)
@@ -268,11 +320,15 @@ class NeighbourRiskAgent(Learner):
         if self._single_class(y):
             return
         Xtx = D.X(self.base_view)
+        if self.crossfit == "forward":
+            return self._fit_forward(D, Xtx, tr, y)
         steps = np.unique(D.step[tr])
         fold_of_step = {s: k % 3 for k, s in enumerate(steps)}
         fold = np.array([fold_of_step[s] for s in D.step[tr]])
         base = np.full(D.n, np.nan, "float32")
         for k in range(3):
+            if not (fold == k).any():                                    # fewer than three time steps: empty fold
+                continue
             trk = tr[fold != k]
             if len(np.unique(y[fold != k])) < 2:
                 continue
@@ -283,12 +339,32 @@ class NeighbourRiskAgent(Learner):
         Xn = self._feats(D, base, tr)
         self.m_model = _lgbm(self.seed, 100).fit(Xn, y)
 
+    def _fit_forward(self, D, X, tr, y):
+        if getattr(self, "m_hist", None) is None:
+            self.m_hist = np.full(D.n, np.nan, "float32")
+            for b in forward_blocks(D.step[tr])[1:]:
+                past = D.step[tr] < b[0]
+                if len(np.unique(y[past])) < 2:
+                    continue
+                nodes = np.where(np.isin(D.step, b))[0]
+                self.m_hist[nodes] = _lgbm(self.seed, 100).fit(X[tr[past]], y[past]).predict_proba(X[nodes])[:, 1]
+        self.m_base = _lgbm(self.seed, 100).fit(X[tr], y)
+        ok = ~np.isnan(self.m_hist[tr])
+        self.m_model = None                                              # too little history: the case stays unscored
+        if len(np.unique(y[ok])) < 2:
+            return
+        self.m_model = _lgbm(self.seed, 100).fit(self._feats(D, self.m_hist, tr[ok]), y[ok])
+
     def predict(self, D, idx):
         if getattr(self, "m_const", None) is not None:
             return np.full(len(idx), self.m_const, "float32")
+        if self.m_model is None:
+            return np.full(len(idx), np.nan, "float32")
         nodes = np.where(np.isin(D.step, np.unique(D.step[idx])))[0]     # all nodes of the scored steps
         base = np.full(D.n, np.nan, "float32")
         base[nodes] = self.m_base.predict_proba(D.X(self.base_view)[nodes])[:, 1]
+        if self.crossfit == "forward":
+            self.m_hist[nodes] = base[nodes]                             # the risk known at decision time
         return self.m_model.predict_proba(self._feats(D, base, idx))[:, 1].astype("float32")
 
 
@@ -436,12 +512,13 @@ class SGC(Learner):
     def _SX(self, D):
         key = ("sgc", self.view, self.K)
         if key not in D._cache:
-            g = GraphOps(D)
-            x = torch.tensor(D.X(self.view, transform=True))
-            with torch.no_grad():
-                for _ in range(self.K):
-                    x = torch.sparse.mm(g.gcn, x)
-            D._cache[key] = x.numpy()
+            x = D.X(self.view, transform=True); i, j = D.neighbours(); loop = np.arange(D.n)
+            a, b = np.concatenate([i, loop]), np.concatenate([j, loop])
+            d = np.bincount(a, minlength=D.n).astype("float32")
+            A = sp.coo_matrix((1 / np.sqrt(d[a] * d[b]), (a, b)), shape=(D.n, D.n)).tocsr().astype("float32")
+            for _ in range(self.K):
+                x = A @ x
+            D._cache[key] = np.asarray(x)
         return D._cache[key]
 
     def fit(self, D, tr, y, t):
@@ -508,46 +585,9 @@ class DriftTriggered(Learner):
         return self.m_model.predict_proba(D.X(self.view)[idx])[:, 1].astype("float32")
 
 
-class ARF(Learner):
-    """Adaptive Random Forest (Gomes et al., 2017) with ADWIN drift detectors (river).
-    A streaming learner: each verified case is learned once, in arrival order."""
-    family = "drift"
-    streaming = True
-
-    def __init__(self, name="ARF", view="std", seed=0, n_models=10):
-        super().__init__(seed)
-        self.name, self.view, self.n_models = name, view, n_models
-        self.seen = set(); self.model = None
-
-    def clone(self):
-        c = super().clone(); c.seen = set(); c.model = None
-        return c
-
-    def _init(self):
-        from river import forest
-        self.model = forest.ARFClassifier(n_models=self.n_models, seed=self.seed, max_features="sqrt", leaf_prediction="mc")
-
-    def fit(self, D, tr, y, t):
-        if self.model is None:
-            self._init()
-        X = D.X(self.view, transform=True)
-        new = [k for k, r in enumerate(tr) if r not in self.seen]
-        new.sort(key=lambda k: D.step[tr[k]])
-        for k in new:
-            self.model.learn_one(dict(enumerate(X[tr[k]].tolist())), int(y[k]))
-            self.seen.add(int(tr[k]))
-
-    def predict(self, D, idx):
-        if self.model is None:
-            return np.zeros(len(idx), "float32")
-        X = D.X(self.view, transform=True)
-        return np.array([self.model.predict_proba_one(dict(enumerate(X[i].tolist()))).get(1, 0.0) for i in idx],
-                        dtype="float32")
-
-
 # ----------------------------------------------------------------------------- registry
-def make_agents(seed, full_view="std", decay=False, nr_view="all", graph_model="lgbm", collective_agent=False):
-    """The eight AMIF-X specialist agents (one evidence view each)."""
+def make_agents(seed, full_view="std", decay=False, nr_view="tx", graph_model="lgbm", collective_agent=True):
+    """The nine AMIF-X specialist agents (one evidence view each)."""
     sw = "decay" if decay else None
     A = {
         "FullProfile": Tabular("FullProfile", full_view, "lgbm", seed, sample_weight=sw),
@@ -579,6 +619,7 @@ def make_baselines(seed, which="all"):
         "GraphSAGE": GNN("GraphSAGE", "sage", "std", seed),
         "GAT": GNN("GAT", "gat", "std", seed),
         "SGC": SGC("SGC", "std", seed),
+        "SIGN": SIGN("SIGN", "std", seed),
         # two-stage collective classification: first-stage LightGBM on all views, neighbour-risk aggregates
         # added to all-view features (the strongest non-modular form of AMIF-X's risk propagation)
         "LightGBM-Collective": NeighbourRiskAgent("LightGBM-Collective", seed, base_view="all", own_view="all"),
@@ -586,7 +627,6 @@ def make_baselines(seed, which="all"):
         "LightGBM-Window": Tabular("LightGBM-Window", "std", "lgbm", seed, window=10),
         "LightGBM-Decay": Tabular("LightGBM-Decay", "std", "lgbm", seed, sample_weight="decay"),
         "LightGBM-DDM": DriftTriggered("LightGBM-DDM", "std", seed),
-        "ARF": ARF("ARF", "std", seed),
     }
     if which == "core":
         keep = ["LR", "XGBoost", "LightGBM", "CatBoost", "RF", "LightGBM-AllViews", "LR-AllViews", "XGBoost-AllViews",

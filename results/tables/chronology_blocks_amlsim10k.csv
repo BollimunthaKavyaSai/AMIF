@@ -1,0 +1,7 @@
+data,block,scored_steps,fitted_on,cases,illicit
+amlsim10k,1,1-2,none (excluded),19761,210
+amlsim10k,2,3-4,1-2,19798,232
+amlsim10k,3,5-5,1-4,9894,165
+amlsim10k,4,6-6,1-5,9899,111
+amlsim10k,5,7-7,1-6,9902,128
+amlsim10k,6,8-8,1-7,9920,111

@@ -13,7 +13,7 @@ from sklearn.metrics import average_precision_score, roc_auc_score
 from amifx import stats as st
 from amifx.config import FEEDBACK, PRED_DIR, SEEDS, TIER1, AGENTS
 from amifx.data.loader import load
-from amifx.planner import Planner, best_f1_threshold, gate
+from amifx.planner import Planner, best_f1_threshold, gate, fit_final
 
 MAIN_METRICS = ["F1", "MCC", "Precision", "Recall", "ROC-AUC", "PR-AUC", "Brier", "ECE"]
 
@@ -26,6 +26,9 @@ def tag(dataset, split, scenario, seed):
 def load_run(t):
     df = pd.read_parquet(PRED_DIR / f"{t}.parquet")
     info = json.loads((PRED_DIR / f"{t}.json").read_text())
+    c = [x for x in df if x.startswith("c:")]
+    burn = df.step.values <= info["split_def"]["initial_end"]
+    df = df[~(burn & df[c].isna().all(axis=1).values)].reset_index(drop=True)      # forward cross-fitting: unscored burn-in
     return df, info
 
 
@@ -49,7 +52,7 @@ def group_arrays(dataset, split, scenario, group, seeds=None):
     S, Dd, y, stp = [], [], None, None
     for s in seeds:
         df = None
-        for sx in ("", "+base", "+base2", "+gnn", "+arf"):
+        for sx in ("", "+base", "+base2", "+gnn", "+arf", "+stack", "+self", "+graph"):
             if (PRED_DIR / f"{tag(dataset, split, scenario + sx, s)}.parquet").exists():
                 d_, i_ = load_run(tag(dataset, split, scenario + sx, s))
                 if "g:" + group in d_:
@@ -164,7 +167,7 @@ def _step_f1(y, Dd, stp):
 
 
 # ------------------------------------------------------------------ post-hoc replays
-def replay(dataset, split, scenario, seed, members, kind="learned", context=True, interactions=False,
+def replay(dataset, split, scenario, seed, members, kind="nonneg", context=False, decay=True, interactions=False,
            tier1=None, band=None, group_for_cols=None):
     """Re-run the fusion layer prequentially on stored member scores.
     Valid for feedback scenarios whose label availability does not depend on scores."""
@@ -185,7 +188,7 @@ def replay(dataset, split, scenario, seed, members, kind="learned", context=True
         idx_init = np.where(init)[0]
         for f in range(3):
             trn, tst = idx_init[folds != f], idx_init[folds == f]
-            pl = Planner(kind, ctx_on, interactions=interactions).fit(P[trn], y[trn], ctx[trn] if ctx_on else None)
+            pl = fit_final(P[trn], y[trn], stp[trn], sd["initial_end"] + 1, kind, decay, ctx_on, ctx[trn], interactions=interactions)
             out[tst] = pl.score(P[tst], ctx[tst] if ctx_on else None)
         last = None
         hist_scores = {}
@@ -196,7 +199,7 @@ def replay(dataset, split, scenario, seed, members, kind="learned", context=True
                 hist = np.where(init | (stp <= t - 1 - fb.delay))[0]
             cur = np.where(stp == t)[0]
             if scenario != "static" or last is None:
-                last = Planner(kind, ctx_on, interactions=interactions).fit(P[hist], yobs[hist], ctx[hist] if ctx_on else None)
+                last = fit_final(P[hist], yobs[hist], stp[hist], t, kind, decay, ctx_on, ctx[hist], interactions=interactions)
             out[cur] = last.score(P[cur], ctx[cur] if ctx_on else None)
             hist_scores[t] = (hist, last.score(P[hist], ctx[hist] if ctx_on else None))   # current planner on history
         return out, hist_scores

@@ -1,116 +1,83 @@
-"""Final experiment grid (frozen AMIF-X configuration, chosen on the DEV split; see scripts/dev*.py).
+"""Experiment grid of the paper. Finished runs are skipped, so an interrupted stage can simply be started again.
 
-  python scripts/jobs.py main        # P1 -> P2 -> P3, resumable (finished runs are skipped)
-Each experiment is split into a baseline run (tag suffix +base, no agents), an AMIF-X run (main tag)
-and, where relevant, the CVCL extension (+cvcl). Memory: 7.7 GB RAM -> at most two concurrent jobs.
+  python scripts/jobs.py <stage> [<stage> ...]        (AMIFX_WORKERS, default 2; AMIFX_THREADS, default 5)
+
+dev        development splits: three agent sets, used by development_planners.py
+cyclic     stream runs of the single-model, stacked and neural baselines -> results/predictions_cyclic
+main       AMIF-X, the relational and drift-aware baselines and CVCL; converts the cyclic baseline runs to forward folds
+static     no feedback after the historical period
+audit      cross-fitting audit with the fixed diagnostic system (Section 6.5)
+check      feedback sensitivity (Section 6.6), equal-weight closed loop
+amlsim100k single confirmatory test
 """
-import json
-import os
-import subprocess
-import sys
-import time
-from concurrent.futures import ThreadPoolExecutor
+import json, os, subprocess, sys, threading, time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-LOGS = ROOT / "logs"; LOGS.mkdir(exist_ok=True)
-SEEDS = [0, 1, 2, 3, 4]
-B_ORACLE = ("LR,RF,XGBoost,LightGBM,CatBoost,MLP,LightGBM-AllViews,LR-AllViews,XGBoost-AllViews,SGC,"
-            "LightGBM-Window,LightGBM-Decay,LightGBM-DDM,LightGBM-Collective")
-B_FEEDBACK = "LR,RF,XGBoost,LightGBM,CatBoost,LightGBM-AllViews,LightGBM-Decay,LightGBM-SelfTrain,LightGBM-Collective"
-B_STATIC = "LR,RF,XGBoost,LightGBM,CatBoost,MLP,LightGBM-AllViews,LR-AllViews,XGBoost-AllViews,SGC,LightGBM-Collective"
-B_SPLIT = "LR,RF,XGBoost,LightGBM,CatBoost,LightGBM-AllViews,LightGBM-Collective"
-CVCL = json.dumps({"clean_hist": True, "explore": 0.2})          # CVCL extension = dev variant v7
+ROOT = Path(__file__).resolve().parents[1]; RES = Path(os.environ.get("AMIFX_RESULTS", ROOT / "results")); LOGS = ROOT / "logs"
+DS, SEEDS, C = ["elliptic", "amlsim10k"], range(5), "LightGBM-Collective"
+FIVE = "LR,RF,XGBoost,LightGBM,CatBoost"
+DIAG = dict(nr_view="all", collective_agent=False, planner="learned", planner_decay=False, context=True)     # fixed diagnostic system
+SETS = {"+dev8": DIAG, "+dev9": dict(DIAG, nr_view="tx", collective_agent=True), "+dev8full": dict(DIAG, full_view="all")}
 
 
-def J(ds, scen, seed, split="main", baselines="none", agents=True, suffix="", static=False, extra=()):
-    tag = f"{ds}__{split}__{'static' if static else scen}{suffix}__s{seed}"
-    a = ["--dataset", ds, "--split", split, "--scenario", scen, "--seed", str(seed), "--baselines", baselines] + list(extra)
-    if suffix:
-        a += ["--suffix", suffix]
-    if not agents:
-        a.append("--no-agents")
-    if static:
-        a.append("--static")
-    return tag, a
+def J(ds, scen, s, base="none", suffix="", split="main", amx=None, folds="forward", agents=True, static=False, more=(), out="predictions"):
+    a = ["--dataset", ds, "--split", split, "--scenario", scen, "--seed", str(s), "--baselines", base, "--crossfit", folds]
+    a += (["--suffix=" + suffix] if suffix else []) + (["--amx", json.dumps(amx)] if amx else []) + ([] if agents else ["--no-agents"]) + (["--static"] if static else [])
+    return out, f"{ds}__{split}__{'static' if static else scen}{suffix}__s{s}", ["run_prequential.py"] + a + list(more)
 
 
-def base(ds, scen, s, b, split="main"):
-    """Baseline run. If no complete '+base' result exists yet, the baselines are split over two
-    processes ('+base' and '+base2') so that each fits in the 7.7 GB of RAM."""
-    if (ROOT / "results" / "predictions" / f"{ds}__{split}__{scen}+base__s{s}.parquet").exists():
-        return [J(ds, scen, s, split, b, agents=False, suffix="+base")]
-    names = b.split(","); h = (len(names) + 1) // 2
-    # keep Stacking members together in the first half (LR, RF, XGBoost, LightGBM, CatBoost come first)
-    first = [n for n in names if n in ("LR", "RF", "XGBoost", "LightGBM", "CatBoost")]
-    rest = [n for n in names if n not in first]
-    return [J(ds, scen, s, split, ",".join(first), agents=False, suffix="+base"),
-            J(ds, scen, s, split, ",".join(rest), agents=False, suffix="+base2")]
+def cyc(ds, scen, s, base, suffix):
+    return J(ds, scen, s, base, suffix, folds="cyclic", agents=False, out="predictions_cyclic")
 
 
-def amifx(ds, scen, s, split="main"):
-    return J(ds, scen, s, split)
+REST = "MLP,LightGBM-AllViews,LR-AllViews,XGBoost-AllViews,SGC,LightGBM-Window,LightGBM-Decay,LightGBM-DDM"
+G = {"dev": [J(ds, "realistic", s, suffix=n, split="dev", amx=o) for s in SEEDS for n, o in SETS.items() for ds in DS]}
+G["cyclic"] = [j for ds in DS for s in SEEDS for j in (cyc(ds, "realistic", s, FIVE, "+base"), cyc(ds, "realistic", s, "LightGBM-AllViews,LightGBM-Decay", "+base2"))]
+G["cyclic"] += [j for ds, n in (("elliptic", 5), ("amlsim10k", 3)) for s in range(n) for j in (cyc(ds, "oracle", s, FIVE, "+base"), cyc(ds, "oracle", s, REST, "+base2"))]
+G["cyclic"] += [cyc("elliptic", "oracle", s, "GCN,GraphSAGE,GAT", "+gnn") for s in range(3)] + [cyc("amlsim10k", "oracle", s, "GCN,GraphSAGE", "+gnn") for s in range(2)]
+G["main"] = [J(ds, "realistic", s, C + ",LightGBM-AllViews") for s in SEEDS for ds in DS] + [J(ds, "oracle", s, C) for s in SEEDS for ds in DS]
+G["main"] += [("", f"forward_baselines_{ds}_{s}", ["forward_baselines.py", ds, str(s)]) for s in SEEDS for ds in DS]
+G["main"] += [j for s in SEEDS for ds in DS for j in (J(ds, "realistic", s, FIVE, "+stack", agents=False, more=("--only", "Stacking")),
+                                                   J(ds, "realistic", s, "LightGBM-SelfTrain", "+self", agents=False), J(ds, "realistic", s, "SIGN,SGC", "+graph", agents=False),
+                                                   J(ds, "realistic", s, suffix="+cvcl", amx=dict(clean_hist=True, explore=.2), more=("--cvcl",)))]
+G["main"] += [J("amlsim10k", "oracle", s, FIVE + ",LightGBM-AllViews,SGC", "+base", agents=False) for s in (3, 4)]
+G["static"] = [J(ds, "oracle", s, FIVE + ",LightGBM-AllViews,LR-AllViews,XGBoost-AllViews,SGC," + C, static=True) for s in SEEDS for ds in DS]
+G["audit"] = [J(ds, "realistic", s, C, f"+audit-{n}", amx=DIAG, folds=f) for s in SEEDS for ds in DS
+              for n, f in (("cc", "cyclic"), ("fc", "forward-relational"), ("cf", "forward-history"), ("ff", "forward"))]
+SW = ["r-delay0", "r-delay5", "r-budget1", "r-budget20", "r-audit0", "r-audit5", "r-fn0", "r-fn20", "r-fp0", "r-fp10", "delay2", "budget10", "noise10", "delay2-budget10"]
+G["check"] = [J(ds, sc, s, C + ",LightGBM-AllViews") for s in (0, 1) for sc in SW for ds in DS]
+G["check"] += [J(ds, "realistic", s, C + ",LightGBM-AllViews", "+" + p, more=("--policy", p)) for s in (0, 1) for p in ("random", "uncertainty") for ds in DS]
+G["check"] += [J(ds, "realistic", s, suffix="+equal", amx=dict(planner="equal")) for s in SEEDS for ds in DS]
+G["amlsim100k"] = [J("amlsim100k", "realistic", s, C + ",LightGBM-AllViews") for s in SEEDS]
 
 
-def cvcl(ds, scen, s, extra=(), suffix="+cvcl"):
-    tag, a = J(ds, scen, s, suffix=suffix, extra=("--cvcl", "--amx", CVCL) + tuple(extra))
-    if "--sym-filter" in extra:                       # protocol inserts -symfilter before the suffix
-        tag = tag.replace(suffix + "__s", "-symfilter" + suffix + "__s")
-    return tag, a
-
-
-def gnn(ds, s, which):
-    return J(ds, "oracle", s, baselines=which, agents=False, suffix="+gnn")
-
-
-DS = ["elliptic", "amlsim10k"]
-GROUPS = {"P1": [], "P2": [], "P3": []}
-for ds in DS:
-    GROUPS["P1"] += [amifx(ds, sc, s) for sc in ["realistic", "oracle"] for s in SEEDS]
-    GROUPS["P1"] += [cvcl(ds, "realistic", s) for s in SEEDS]
-    GROUPS["P1"] += [J(ds, "oracle", s, baselines=B_STATIC, static=True) for s in SEEDS]
-# headline baselines: realistic on both data sets and Elliptic++ oracle with 5 seeds; AMLSim oracle with 3
-# recover a half that was interrupted by a restart (+base2 = baselines not run in the +base process)
-_first = {"LR", "RF", "XGBoost", "LightGBM", "CatBoost"}
-GROUPS["P1"] += [J("elliptic", "oracle", 4, "main", ",".join(n for n in B_ORACLE.split(",") if n not in _first), agents=False, suffix="+base2")]
-GROUPS["P1"] += [j for ds in DS for s in SEEDS for j in base(ds, "realistic", s, B_FEEDBACK)]
-GROUPS["P1"] += [j for s in SEEDS for j in base("elliptic", "oracle", s, B_ORACLE)]
-GROUPS["P1"] += [j for s in SEEDS[:3] for j in base("amlsim10k", "oracle", s, B_ORACLE)]
-GROUPS["P1"] += [gnn("elliptic", s, "GCN,GraphSAGE,GAT") for s in SEEDS[:3]]
-GROUPS["P1"] += [gnn("amlsim10k", s, "GCN,GraphSAGE") for s in SEEDS[:2]]
-# robustness (2 seeds), ordered by importance: alternative temporal splits (realistic, then oracle), the
-# symmetric-filter ablation, then other feedback regimes vs. the strongest baselines
-SWEEP_B = "LightGBM,LightGBM-AllViews,LightGBM-Collective"
-for sc in ["realistic", "oracle"]:
-    for ds in DS:
-        for sp in ["early", "late"]:
-            GROUPS["P2"] += [J(ds, sc, s, split=sp, baselines=SWEEP_B) for s in SEEDS[:2]]
-for ds in DS:
-    GROUPS["P2"] += [cvcl(ds, "realistic", 0, extra=("--sym-filter",))]
-for sc in ["budget10", "noise20", "delay2"]:
-    for ds in DS:
-        GROUPS["P2"] += [amifx(ds, sc, s) for s in SEEDS[:2]]
-        GROUPS["P2"] += [J(ds, sc, s, "main", SWEEP_B, agents=False, suffix="+base") for s in SEEDS[:2]]
-ORDER = ["P1", "P2", "P3"]
-
-
-def run(job, threads):
-    tag, args = job
-    if (ROOT / "results" / "predictions" / f"{tag}.parquet").exists():
-        return tag, "skip"
-    env = dict(os.environ, AMIFX_THREADS=str(threads), PYTHONUNBUFFERED="1")
-    t = time.time()
-    with open(LOGS / f"{tag}.log", "w") as f:
-        rc = subprocess.call([sys.executable, str(ROOT / "scripts" / "run_prequential.py")] + args, stdout=f,
-                             stderr=subprocess.STDOUT, env=env, cwd=ROOT)
-    return tag, f"rc={rc} {time.time() - t:.0f}s"
+def done(j):
+    return (LOGS / f"{j[1]}.done").exists() if not j[0] else (RES / j[0] / f"{j[1]}.json").exists()
 
 
 if __name__ == "__main__":
-    names = ORDER if sys.argv[1] == "main" else sys.argv[1].split(",")
-    workers = int(os.environ.get("AMIFX_WORKERS", 2)); threads = int(os.environ.get("AMIFX_THREADS", 5))
-    jobs = [j for n in names for j in GROUPS[n]]
-    print(f"{len(jobs)} jobs, {workers} workers x {threads} threads", flush=True)
-    with ThreadPoolExecutor(workers) as ex:
-        for tag, st in ex.map(lambda j: run(j, threads), jobs):
-            print(time.strftime("%H:%M:%S"), tag, st, flush=True)
+    if len(sys.argv) < 2 or any(x not in G for x in sys.argv[1:]):
+        sys.exit(__doc__)
+    LOGS.mkdir(exist_ok=True); lock = threading.Lock(); failed = []
+    for stage in sys.argv[1:]:
+        todo = [j for j in G[stage] if not done(j)]; it = iter(todo); print(stage, len(todo), "of", len(G[stage]), "runs to do", flush=True)
+
+        def work():
+            while True:
+                with lock:
+                    j = next(it, None)
+                if j is None:
+                    return
+                env = dict(os.environ, AMIFX_THREADS=os.environ.get("AMIFX_THREADS", "5"), PYTHONUNBUFFERED="1"); t = time.time()
+                if j[0]:
+                    env["AMIFX_PRED_DIR"] = j[0]
+                with open(LOGS / f"{j[1]}.log", "w") as f:
+                    rc = subprocess.call([sys.executable, str(ROOT / "scripts" / j[2][0])] + j[2][1:], stdout=f, stderr=subprocess.STDOUT, env=env, cwd=ROOT)
+                if rc:
+                    failed.append(j[1])
+                elif not j[0]:
+                    (LOGS / f"{j[1]}.done").touch()
+                print(time.strftime("%H:%M:%S"), j[1], "rc", rc, f"{time.time() - t:.0f}s", flush=True)
+        T = [threading.Thread(target=work) for _ in range(1 if stage == "amlsim100k" else int(os.environ.get("AMIFX_WORKERS", 2)))]
+        [x.start() for x in T]; [x.join() for x in T]
+    sys.exit(f"failed: {failed}" if failed else 0)

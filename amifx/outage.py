@@ -21,10 +21,10 @@ from amifx.config import AGENTS
 from amifx.data.loader import Dataset, load
 from amifx.evaluate import load_run, tag
 from amifx.models.learners import Tabular, make_agents
-from amifx.planner import Planner
+from amifx.planner import fit_final
 
 DEPENDS = {"FullProfile": {"tx", "nb"}, "Transaction": {"tx"}, "Neighbourhood": {"nb"}, "Temporal": {"tp"},
-           "Actor": {"ac"}, "Graph": {"tx", "gs"}, "Anomaly": {"tx"}, "NeighbourRisk": {"tx", "gs"}}
+           "Actor": {"ac"}, "Graph": {"tx", "gs"}, "Anomaly": {"tx"}, "NeighbourRisk": {"tx", "gs"}, "CollectiveRisk": {"tx", "nb", "tp", "ac", "gs"}}
 OUTAGES = ["none", "ac", "gs", "nb", "tp", "tx"]
 CTX_SOURCE = {"elliptic": {"gs": ["ctx__log_deg"], "ac": ["ctx__has_wallet", "ctx__log_naddr"], "tp": ["ctx__log_volume"]},
               "amlsim10k": {"gs": ["ctx__log_deg"], "ac": ["ctx__has_history"], "tx": ["ctx__log_ncp"], "tp": ["ctx__log_volume"]}}
@@ -57,7 +57,7 @@ def run(dataset="elliptic", seed=0, t=40):
         t0 = time.perf_counter()
         Ph = np.column_stack([df["c:" + a].values for a in keep])
         ok = hist & ~np.isnan(Ph).any(1)
-        pl = Planner().fit(Ph[ok], yy[ok], ctx_h[ok])
+        pl = fit_final(Ph[ok], yy[ok], stp[ok], t)
         refit_s = time.perf_counter() - t0
         P = np.column_stack([A[a].predict(Dm, cases) for a in keep])
         r_amx = pl.score(P, Dm.ctx()[cases])

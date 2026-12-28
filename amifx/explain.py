@@ -1,4 +1,4 @@
-"""Validation of AMIF-X explanations (reviewer point 6 / editor: explanations not validated).
+"""Validation of AMIF-X explanations.
 
 E1  Exactness: centred planner contributions equal brute-force Shapley values of the
     planner (2^8 coalitions, mean-imputation), i.e. they are SHAP values, not an ad-hoc score.
@@ -26,7 +26,7 @@ from amifx.config import AGENTS, TABLES
 from amifx.data.loader import Dataset, load
 from amifx.evaluate import available, load_run, replay, tag
 from amifx.models.learners import Tabular, make_agents
-from amifx.planner import Planner, logit, sigmoid
+from amifx.planner import fit_final, logit, sigmoid
 
 VIEWS = ["tx", "nb", "tp", "ac", "gs"]
 
@@ -35,7 +35,7 @@ def _planner_at(df, ctx, t, members):
     stp = df.step.values; y = df.y.values.astype(int)
     hist = np.where(stp <= t - 1)[0]
     P = np.column_stack([df["c:" + c].values for c in members])
-    return Planner(context=True).fit(P[hist], y[hist], ctx[hist]), P
+    return fit_final(P[hist], y[hist], stp[hist], t), P
 
 
 # ---------------------------------------------------------------- E1
@@ -48,11 +48,11 @@ def e1_exactness(dataset="elliptic", seed=0, t=40, n=200):
     L = logit(P[cur]); mu = pl.mu_l
     beta, gamma = pl.weights()
     k = len(AGENTS)
-    zc = (gamma * (ctx[cur] - pl.mu_z)).sum(1)
+    zc = 0.0                                          # the reported planner has no context terms
 
     def v(S):   # planner log-odds with members outside S at their history mean
         Lm = np.where(np.isin(np.arange(k), list(S))[None, :], L, mu[None, :])
-        return pl.lr.intercept_[0] + (beta * Lm).sum(1) + (gamma * pl.mu_z).sum() + zc
+        return pl.lr.intercept_[0] + (beta * Lm).sum(1) + zc
     sh = np.zeros_like(phi)
     for j in range(k):
         rest = [i for i in range(k) if i != j]

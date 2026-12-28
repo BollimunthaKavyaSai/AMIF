@@ -1,4 +1,4 @@
-"""Metrics and statistical tests (reviewer point 5).
+"""Metrics and statistical tests.
 
 * point metrics: F1 / precision / recall / MCC at the model's own history-tuned threshold,
   ROC-AUC, PR-AUC (average precision), Brier, ECE;

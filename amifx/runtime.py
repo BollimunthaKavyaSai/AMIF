@@ -2,7 +2,7 @@
 claim counts agent calls, not measured running time").
 
 For a test step t, the agents are fitted on the history, then for the cases of step t we
-time (a) all eight agents + full planner on every case and (b) Tier-1 agents + Tier-1
+time (a) all nine agents + full planner on every case and (b) Tier-1 agents + Tier-1
 planner on every case, and Tier-2 agents + full planner only on the activated cases.
 Each timing builds a fresh per-step dataset, so graph propagation and neighbour-risk
 aggregation are paid inside the measurement. Median of `reps` repetitions.
@@ -18,7 +18,7 @@ from amifx.data.loader import Dataset, load
 from amifx.evaluate import load_run, tag
 from amifx.explain import _substep
 from amifx.models.learners import make_agents
-from amifx.planner import Planner
+from amifx.planner import fit_final
 
 
 def measure(dataset="elliptic", seed=0, t=40, bands=((0.1, 0.8), (0.05, 0.9), (0.02, 0.95)), reps=5):
@@ -32,7 +32,7 @@ def measure(dataset="elliptic", seed=0, t=40, bands=((0.1, 0.8), (0.05, 0.9), (0
     ctx = D.ctx()[df.row.values]; stp = df.step.values; y = df.y.values.astype(int)
     hist = np.where(stp <= t - 1)[0]
     Pf = np.column_stack([df["c:" + c].values for c in AGENTS]); P1 = np.column_stack([df["c:" + c].values for c in TIER1])
-    full_pl = Planner().fit(Pf[hist], y[hist], ctx[hist]); t1_pl = Planner().fit(P1[hist], y[hist], ctx[hist])
+    full_pl = fit_final(Pf[hist], y[hist], stp[hist], t); t1_pl = fit_final(P1[hist], y[hist], stp[hist], t)
     sub0, rows = _substep(D, t)
 
     def fresh():

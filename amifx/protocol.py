@@ -14,12 +14,13 @@ updated; their threshold is chosen on out-of-fold scores of the initial period (
 fixed 0.5 threshold anywhere).
 
 The initial period (steps <= initial_end) is historical labelled data. Out-of-fold
-scores on it (3 folds grouped by time step) seed the history used by planners and
+scores on it (forward cross-fitting: six contiguous blocks, the first one unscored) seed the history used by planners and
 thresholds, identically for all models.
 """
 from __future__ import annotations
 
 import json
+import os
 import time
 from pathlib import Path
 
@@ -28,7 +29,7 @@ import pandas as pd
 
 from amifx.config import FEEDBACK, PRED_DIR, SPLITS
 from amifx.data.loader import load
-from amifx.models.learners import ENSEMBLES, GraphAgent, Tabular, make_agents, make_baselines
+from amifx.models.learners import ENSEMBLES, GraphAgent, Tabular, forward_blocks, make_agents, make_baselines
 from amifx.planner import Planner, best_f1_threshold
 
 INF = 10 ** 6
@@ -41,14 +42,16 @@ def _folds(steps, k=3):
 
 class Run:
     def __init__(self, dataset, split="main", scenario="oracle", seed=0, baselines="all", static=False,
-                 agents=True, ensembles=None, tag=None, log=True, cvcl=False, review="committee", suffix="", sym_filter=False, amx=None):
+                 agents=True, ensembles=None, tag=None, log=True, cvcl=False, review="committee", suffix="", sym_filter=False, amx=None,
+                 crossfit="forward", policy="top", only=None):
         self.D = load(dataset)
         self.S = SPLITS[dataset][split]
         self.fb = FEEDBACK[scenario]
+        self.crossfit, self.policy = crossfit, policy      # sensitivity options; defaults = reported configuration
         self.seed, self.static = seed, static
         self.cvcl, self.review, self.sym_filter = cvcl, review, sym_filter
-        # AMIF-X method options (CVCL v2); defaults reproduce CVCL v1
-        self.amx = dict(loo=False, pseudo_w=1.0, decay=False, full_view="std", planner_decay=False, explore=0.0, clean_hist=False, pseudo="both", planner="learned", nr_view="all", graph_model="lgbm", collective_agent=False)
+        # AMIF-X options; the defaults are the configuration reported in the paper
+        self.amx = dict(loo=False, pseudo_w=1.0, decay=False, full_view="std", planner_decay=True, explore=0.0, clean_hist=False, pseudo="both", planner="nonneg", nr_view="tx", graph_model="lgbm", collective_agent=True, context=False)
         self.amx.update(amx or {})
         self.dataset, self.split, self.scenario = dataset, split, ("static" if static else scenario)
         suffix = ("" if review == "committee" else f"-{review}") + ("-symfilter" if sym_filter else "") + suffix
@@ -59,11 +62,15 @@ class Run:
         if agents:
             comps.update(make_agents(seed, self.amx["full_view"], self.amx["decay"], self.amx["nr_view"], self.amx["graph_model"], self.amx["collective_agent"]))
         comps.update(make_baselines(seed, baselines))
+        for c in comps.values():
+            c.crossfit = "forward" if crossfit in ("forward", "forward-relational") else "cyclic"
         self.protos = comps
         ens = ensembles if ensembles is not None else [e for e, c in ENSEMBLES.items() if all(m in comps for m in c["members"])]
         self.ensembles = {e: dict(ENSEMBLES[e]) for e in ens}
         if "AMIF-X" in self.ensembles and "CollectiveRisk" in comps:
             self.ensembles["AMIF-X"]["members"] = self.ensembles["AMIF-X"]["members"] + ["CollectiveRisk"]
+        if "AMIF-X" in self.ensembles and not self.amx["context"]:
+            self.ensembles["AMIF-X"]["context"] = False
         self.shared = self.fb.budget is None          # feedback independent of scores -> one shared label mask
         # groups: name -> members
         self.groups = {}
@@ -72,6 +79,9 @@ class Run:
         for c in comps:
             if self.shared or c not in make_agents(0):
                 self.groups.setdefault(c, [c])
+        if only:                # restrict the run to some decision makers (saves refitting stack members twice)
+            self.groups = {g: m for g, m in self.groups.items() if g in only}
+            self.ensembles = {e: c for e, c in self.ensembles.items() if e in only}
         if not self.shared:     # under budgeted review, agents only matter inside AMIF-X; members of stacks are per-group
             self.groups = {g: m for g, m in self.groups.items() if g in self.ensembles or g in make_baselines(0, baselines)}
 
@@ -121,12 +131,26 @@ class Run:
             if proto_key in seeded:
                 cscore[k][init] = seeded[proto_key]; continue
             t1 = time.time()
+            # optional disk cache: the historical fits do not depend on the feedback scenario
+            cf = os.environ.get("AMIFX_OOF_CACHE")
+            plain = self.amx["graph_model"] == "lgbm" and not self.amx["decay"]
+            view = {"FullProfile": self.amx["full_view"], "NeighbourRisk": self.amx["nr_view"]}.get(c, "")
+            cf = Path(cf) / f"{self.dataset}_{self.split}_{self.crossfit}_{c}{view}_s{self.seed}.npy" if cf and plain else None
+            if cf and cf.exists():
+                seeded[proto_key] = cscore[k][init] = np.load(cf); continue
             if self.protos[c].streaming:                      # test-then-train over the initial steps
                 L = self.protos[c].clone(); out = np.full(len(init), np.nan, "float32")
                 for s in np.unique(step[init]):
                     sel = step[init] == s
                     out[sel] = L.predict(D, init[sel])
                     L.fit(D, init[step[init] <= s], y[init[step[init] <= s]], s + 1)
+            elif self.crossfit in ("forward", "forward-history"):                  # expanding window; the first block stays unscored
+                out = np.full(len(init), np.nan, "float32")
+                for b in forward_blocks(step[init])[1:]:
+                    past, cur_ = step[init] < b[0], np.isin(step[init], b)
+                    L = self.protos[c].clone()
+                    L.fit(D, init[past], y[init[past]], int(b[0]))
+                    out[cur_] = L.predict(D, init[cur_])
             else:
                 out = np.full(len(init), np.nan, "float32")
                 for f in range(3):
@@ -134,6 +158,8 @@ class Run:
                     L.fit(D, init[fold != f], y[init[fold != f]], S.initial_end + 1)
                     out[fold == f] = L.predict(D, init[fold == f])
             seeded[proto_key] = out
+            if cf:
+                tmp = cf.with_suffix(f".{os.getpid()}.npy"); np.save(tmp, out); os.replace(tmp, cf)
             cscore[k][init] = out
             self.log(f"OOF seed {c:18s} {time.time() - t1:6.1f}s")
         for g, mem in self.groups.items():
@@ -141,9 +167,11 @@ class Run:
                 P = np.column_stack([cscore[self._key(g, c)][init] for c in mem])
                 Z = D.ctx()[init] if self.ensembles[g]["context"] else None
                 out = np.full(len(init), np.nan)
-                for f in range(3):
-                    pl = Planner(context=Z is not None).fit(P[fold != f], y[init[fold != f]], None if Z is None else Z[fold != f])
-                    out[fold == f] = pl.score(P[fold == f], None if Z is None else Z[fold == f])
+                ok = ~np.isnan(P).any(1)
+                for f in range(3):              # only used by the CVCL thresholds
+                    a_, b_ = ok & (fold != f), ok & (fold == f)
+                    pl = Planner(context=Z is not None).fit(P[a_], y[init[a_]], None if Z is None else Z[a_])
+                    out[b_] = pl.score(P[b_], None if Z is None else Z[b_])
                 gscore[g][init] = out
             else:
                 gscore[g][init] = cscore[self._key(g, mem[0])][init]
@@ -160,10 +188,11 @@ class Run:
         tau = {}
         base_rate = y[init].mean()
         for o in set(owner.values()):
-            s = gscore[o][init]; o_ = np.argsort(-s); prec = np.cumsum(y[init][o_]) / np.arange(1, len(o_) + 1)
+            has = ~np.isnan(gscore[o][init]); s = gscore[o][init][has]; yi = y[init][has]
+            o_ = np.argsort(-s); prec = np.cumsum(yi[o_]) / np.arange(1, len(o_) + 1)
             ok = np.where((prec >= 0.97) & (np.arange(1, len(o_) + 1) >= 20))[0]
             hi = float(s[o_][ok.max()]) if len(ok) else 1.0
-            o2 = np.argsort(s); rate = np.cumsum(y[init][o2]) / np.arange(1, len(o2) + 1)
+            o2 = np.argsort(s); rate = np.cumsum(yi[o2]) / np.arange(1, len(o2) + 1)
             ok2 = np.where(rate <= 0.02 * base_rate)[0]           # pseudo-negatives: <= 2% of the base error rate
             lo = float(s[o2][ok2.max()]) if len(ok2) else 0.0
             tau[o] = (hi, min(lo, 0.5 * hi))
@@ -313,7 +342,14 @@ class Run:
                             else:                   # single-model uncertainty sampling (closest to threshold)
                                 u = -np.abs(np.log(np.clip(gscore[m][rest], 1e-5, 1)) - np.log(max(thresholds[m][int(t)], 1e-5)))
                             top = np.union1d(top, rest[np.argsort(-u, kind="stable")[:k_ - k_top]])
-                        rev = np.union1d(top, cur[u_audit[cur] < fb.audit])
+                        if self.policy == "random":             # same number of reviews, chosen at random
+                            top = cur[np.argsort(u_audit[cur], kind="stable")[:k_]]
+                        elif self.policy == "uncertainty":      # cases closest to the model's own threshold
+                            lo_ = lambda p: np.log(np.clip(p, 1e-6, 1 - 1e-6) / (1 - np.clip(p, 1e-6, 1 - 1e-6)))
+                            top = cur[np.argsort(np.abs(lo_(s) - lo_(thresholds[m][int(t)])), kind="stable")[:k_]]
+                        # a second, independent draw keeps the audit additional to a random budget
+                        ua = u_audit if self.policy != "random" else 1 - u_audit
+                        rev = np.union1d(top, cur[ua[cur] < fb.audit])
                     reviewed[m][rev] = True
                     avail[m][rev] = t + 1 + fb.delay
                     yobs[m][rev] = y_noisy[rev]
@@ -341,7 +377,7 @@ class Run:
                 "timing": {k: {a: (list(map(float, v)) if a != "n_pred" else v) for a, v in d.items()} for k, d in timing.items()},
                 "refits": {k: getattr(inst[k], "n_retrain", None) for k in keys},
                 "cvcl": {o: {int(t): v for t, v in d.items() if t != "_cache"} for o, d in cvcl_stats.items()}, "amx": self.amx,
-                "cvcl_tau": tau, "cvcl_on": self.cvcl, "review": self.review,
+                "cvcl_tau": tau, "cvcl_on": self.cvcl, "crossfit": self.crossfit, "policy": self.policy, "review": self.review,
                 "ctx_names": self.D.views["ctx"], "seconds": time.time() - self.t0,
                 "split_def": {"initial_end": S.initial_end, "test_start": S.test_start, "last": S.last}}
         (PRED_DIR / f"{self.tag}.json").write_text(json.dumps(info, indent=1, default=lambda o: o if not isinstance(o, np.generic) else o.item()))

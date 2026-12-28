@@ -1,0 +1,191 @@
+Data,agent_set,planner,seed,PR-AUC,F1
+elliptic,eight agents,"unconstrained, context",0,80.26284888945949,80.71168621107967
+elliptic,eight agents,unconstrained,0,79.86552759371337,80.20585906571654
+elliptic,eight agents,"unconstrained, strong penalty (C = 0.01), context",0,80.63447966813483,80.20030816640985
+elliptic,eight agents,non-negative,0,80.56997347660855,79.10163684811572
+elliptic,eight agents,"non-negative, context",0,80.82741596565549,78.51176917236143
+elliptic,eight agents,equal-weight log-odds,0,80.34805196715176,80.54474708171206
+elliptic,eight agents,mean probability,0,80.5126054345218,81.25250903251707
+elliptic,eight agents,NeighbourRisk as anchor,0,79.37740955642774,80.03150846790075
+elliptic,eight agents,"unconstrained, context, recency weights",0,79.57977192325184,79.84555984555985
+elliptic,eight agents,"non-negative, recency weights",0,80.46296104641222,77.20964207450692
+elliptic,eight agents,"unconstrained, context",1,89.51198324590293,77.4357116986599
+elliptic,eight agents,unconstrained,1,88.96444944708915,78.93779556202254
+elliptic,eight agents,"unconstrained, strong penalty (C = 0.01), context",1,90.75902621066152,78.0952380952381
+elliptic,eight agents,non-negative,1,91.4819955423402,79.24801156905278
+elliptic,eight agents,"non-negative, context",1,92.40247383199996,81.57363819771352
+elliptic,eight agents,equal-weight log-odds,1,89.03276267044554,80.5716492854384
+elliptic,eight agents,mean probability,1,87.03829758079266,76.25602202339986
+elliptic,eight agents,NeighbourRisk as anchor,1,88.69013568539543,80.3126163007071
+elliptic,eight agents,"unconstrained, context, recency weights",1,89.04859908176557,79.73074046372476
+elliptic,eight agents,"non-negative, recency weights",1,92.3189705680238,82.3572744014733
+elliptic,eight agents,"unconstrained, context",2,95.62904685425023,88.75912408759125
+elliptic,eight agents,unconstrained,2,94.94571071402312,87.50918442321823
+elliptic,eight agents,"unconstrained, strong penalty (C = 0.01), context",2,95.88160693003346,88.3817427385892
+elliptic,eight agents,non-negative,2,93.31668714709922,83.20053120849934
+elliptic,eight agents,"non-negative, context",2,94.11272988781944,84.79138627187079
+elliptic,eight agents,equal-weight log-odds,2,93.39994384798965,82.27807826916957
+elliptic,eight agents,mean probability,2,94.2903533093494,87.62169680111266
+elliptic,eight agents,NeighbourRisk as anchor,2,93.42420017078396,83.9446366782007
+elliptic,eight agents,"unconstrained, context, recency weights",2,95.78167966650604,89.00108186080058
+elliptic,eight agents,"non-negative, recency weights",2,95.4942400261086,86.92628650904032
+elliptic,eight agents,"unconstrained, context",3,83.73460864765067,80.34591194968554
+elliptic,eight agents,unconstrained,3,83.02183009070913,78.38966957842766
+elliptic,eight agents,"unconstrained, strong penalty (C = 0.01), context",3,83.65738157963156,81.32649032767469
+elliptic,eight agents,non-negative,3,83.55859209036788,77.04081632653062
+elliptic,eight agents,"non-negative, context",3,84.2513379043539,78.86148007590133
+elliptic,eight agents,equal-weight log-odds,3,82.12872538825621,80.55448594532152
+elliptic,eight agents,mean probability,3,81.86684184887719,77.19427102460521
+elliptic,eight agents,NeighbourRisk as anchor,3,83.24411955582805,78.83986928104576
+elliptic,eight agents,"unconstrained, context, recency weights",3,82.6045781783769,79.84496124031008
+elliptic,eight agents,"non-negative, recency weights",3,83.14071323210406,78.64583333333334
+elliptic,eight agents,"unconstrained, context",4,93.18274356257514,82.88414420721035
+elliptic,eight agents,unconstrained,4,92.90812727540744,80.84496956677407
+elliptic,eight agents,"unconstrained, strong penalty (C = 0.01), context",4,94.2638643053753,84.5451223967848
+elliptic,eight agents,non-negative,4,93.81775595882549,83.51161932866101
+elliptic,eight agents,"non-negative, context",4,94.45017334933952,83.71226239284383
+elliptic,eight agents,equal-weight log-odds,4,91.94875203716153,82.2042822042822
+elliptic,eight agents,mean probability,4,89.96626328115114,79.56989247311829
+elliptic,eight agents,NeighbourRisk as anchor,4,88.63718751670604,80.76027928626843
+elliptic,eight agents,"unconstrained, context, recency weights",4,93.49530172182612,83.34624322230829
+elliptic,eight agents,"non-negative, recency weights",4,94.00366522405852,82.0710973724884
+elliptic,eight agents,"mean log-odds of three half-lives (2, 5, none)",0,80.53242247920117,77.5330396475771
+elliptic,eight agents,"mean log-odds of three half-lives (2, 5, none)",1,92.31989218097088,82.34019501625134
+elliptic,eight agents,"mean log-odds of three half-lives (2, 5, none)",2,95.15592302711164,87.42352141400409
+elliptic,eight agents,"mean log-odds of three half-lives (2, 5, none)",3,83.22552970992423,78.64077669902913
+elliptic,eight agents,"mean log-odds of three half-lives (2, 5, none)",4,94.33404043533814,82.62695685376099
+elliptic,nine agents,"non-negative, recency weights",0,80.52631538792326,78.48575712143928
+elliptic,nine agents,"mean log-odds of three half-lives (2, 5, none)",0,80.59789681296856,76.4919941775837
+elliptic,nine agents,"non-negative, recency weights",1,93.32327865445436,82.00438917337235
+elliptic,nine agents,"mean log-odds of three half-lives (2, 5, none)",1,92.70544916052714,79.49573600296627
+elliptic,nine agents,"non-negative, recency weights",2,96.05060298777713,90.05641748942172
+elliptic,nine agents,"mean log-odds of three half-lives (2, 5, none)",2,95.8796023968654,88.8888888888889
+elliptic,nine agents,"non-negative, recency weights",3,82.51623425866956,78.83320867614061
+elliptic,nine agents,"mean log-odds of three half-lives (2, 5, none)",3,82.65737074021582,77.88851974898488
+elliptic,nine agents,"non-negative, recency weights",4,93.21237431570836,83.58993616222304
+elliptic,nine agents,"mean log-odds of three half-lives (2, 5, none)",4,93.57053761943872,82.29048160788774
+elliptic,"eight agents, FullProfile on all views","non-negative, recency weights",0,80.06757439968175,77.13458755426917
+elliptic,"eight agents, FullProfile on all views","mean log-odds of three half-lives (2, 5, none)",0,80.14109781857218,77.40754302453313
+elliptic,"eight agents, FullProfile on all views","non-negative, recency weights",1,91.58482322042184,79.25873129009267
+elliptic,"eight agents, FullProfile on all views","mean log-odds of three half-lives (2, 5, none)",1,91.6574388583578,78.25475017593244
+elliptic,"eight agents, FullProfile on all views","non-negative, recency weights",2,95.0436348766276,86.7601778994184
+elliptic,"eight agents, FullProfile on all views","mean log-odds of three half-lives (2, 5, none)",2,94.8552715576431,85.4920527561718
+elliptic,"eight agents, FullProfile on all views","non-negative, recency weights",3,82.51352097934304,77.08484408992024
+elliptic,"eight agents, FullProfile on all views","mean log-odds of three half-lives (2, 5, none)",3,82.60833504113533,78.66171003717473
+elliptic,"eight agents, FullProfile on all views","non-negative, recency weights",4,93.07122989394897,84.09520211560258
+elliptic,"eight agents, FullProfile on all views","mean log-odds of three half-lives (2, 5, none)",4,93.53827785718856,84.02625820568927
+elliptic,nine agents,half-life chosen by past loss,0,79.76964930688975,75.97520962449873
+elliptic,nine agents,fixed-share mixture of planner and agents,0,80.2061035548132,78.19148936170211
+elliptic,nine agents,boosted trees,0,79.17111546419892,80.01592356687898
+elliptic,nine agents,mean log-odds with boosted planner,0,79.88709251613156,79.55589586523736
+elliptic,nine agents,half-life chosen by past loss,1,92.60904675456906,83.3272260901429
+elliptic,nine agents,fixed-share mixture of planner and agents,1,90.36136586019704,79.06976744186046
+elliptic,nine agents,boosted trees,1,88.4695024735446,81.26669210225104
+elliptic,nine agents,mean log-odds with boosted planner,1,91.62445743756471,81.37621540762902
+elliptic,nine agents,half-life chosen by past loss,2,96.41531846703454,91.50910965967688
+elliptic,nine agents,fixed-share mixture of planner and agents,2,95.48611763599548,88.93617021276596
+elliptic,nine agents,boosted trees,2,94.51552803606836,88.33638025594148
+elliptic,nine agents,mean log-odds with boosted planner,2,95.76418361250938,89.50704225352113
+elliptic,nine agents,half-life chosen by past loss,3,82.55086012359493,79.00113507377979
+elliptic,nine agents,fixed-share mixture of planner and agents,3,82.05801100272843,79.14110429447852
+elliptic,nine agents,boosted trees,3,82.24086262463814,80.23622047244095
+elliptic,nine agents,mean log-odds with boosted planner,3,82.82453129690978,79.41740130318131
+elliptic,nine agents,half-life chosen by past loss,4,94.38641784335276,87.55826461097168
+elliptic,nine agents,fixed-share mixture of planner and agents,4,93.0867153635682,83.16460442444694
+elliptic,nine agents,boosted trees,4,91.76990009625445,82.03007518796991
+elliptic,nine agents,mean log-odds with boosted planner,4,92.96520261095648,82.40946045824094
+amlsim10k,eight agents,"unconstrained, context",0,93.94047303525124,82.63358778625955
+amlsim10k,eight agents,unconstrained,0,94.0706010279543,85.05516549648947
+amlsim10k,eight agents,"unconstrained, strong penalty (C = 0.01), context",0,93.7633341359955,92.10526315789474
+amlsim10k,eight agents,non-negative,0,93.87128893910082,90.14989293361884
+amlsim10k,eight agents,"non-negative, context",0,93.57928742013546,82.54580520732884
+amlsim10k,eight agents,equal-weight log-odds,0,91.6015680564694,86.03465851172272
+amlsim10k,eight agents,mean probability,0,91.85460348837876,89.47927736450585
+amlsim10k,eight agents,NeighbourRisk as anchor,0,90.65941712991967,81.79162609542357
+amlsim10k,eight agents,"unconstrained, context, recency weights",0,93.83197041315216,77.99642218246869
+amlsim10k,eight agents,"non-negative, recency weights",0,93.776478154828,89.40677966101694
+amlsim10k,eight agents,"unconstrained, context",1,93.05705602553064,84.56243854473942
+amlsim10k,eight agents,unconstrained,1,93.1434519623089,84.41814595660749
+amlsim10k,eight agents,"unconstrained, strong penalty (C = 0.01), context",1,93.78846082930843,91.98682766190998
+amlsim10k,eight agents,non-negative,1,93.59051972168513,92.23946784922396
+amlsim10k,eight agents,"non-negative, context",1,93.45903385360602,82.4782187802517
+amlsim10k,eight agents,equal-weight log-odds,1,91.70247561915744,84.99496475327291
+amlsim10k,eight agents,mean probability,1,91.82962197784884,91.06753812636164
+amlsim10k,eight agents,NeighbourRisk as anchor,1,90.85174220109926,87.68898488120949
+amlsim10k,eight agents,"unconstrained, context, recency weights",1,92.93439098656026,83.70731707317073
+amlsim10k,eight agents,"non-negative, recency weights",1,93.49338816663725,91.4036996735582
+amlsim10k,eight agents,"unconstrained, context",2,94.380543605638,87.63819095477386
+amlsim10k,eight agents,unconstrained,2,94.59316864249584,90.5857740585774
+amlsim10k,eight agents,"unconstrained, strong penalty (C = 0.01), context",2,94.26375067074704,92.51396648044692
+amlsim10k,eight agents,non-negative,2,94.4747097415746,91.06945975744212
+amlsim10k,eight agents,"non-negative, context",2,93.88180215544016,88.60759493670886
+amlsim10k,eight agents,equal-weight log-odds,2,92.05213068721552,86.15384615384616
+amlsim10k,eight agents,mean probability,2,92.50406347291415,91.68490153172868
+amlsim10k,eight agents,NeighbourRisk as anchor,2,92.30650483850494,88.36158192090396
+amlsim10k,eight agents,"unconstrained, context, recency weights",2,94.18609682479637,86.41732283464567
+amlsim10k,eight agents,"non-negative, recency weights",2,94.38223019801212,92.08144796380093
+amlsim10k,eight agents,"unconstrained, context",3,93.20652934342336,76.5432098765432
+amlsim10k,eight agents,unconstrained,3,93.67371420873316,85.88469184890656
+amlsim10k,eight agents,"unconstrained, strong penalty (C = 0.01), context",3,93.7609543252241,88.09034907597535
+amlsim10k,eight agents,non-negative,3,93.9298422164532,88.47736625514403
+amlsim10k,eight agents,"non-negative, context",3,93.3064448813803,78.83211678832117
+amlsim10k,eight agents,equal-weight log-odds,3,92.1987432941266,88.91257995735607
+amlsim10k,eight agents,mean probability,3,92.50923515030352,92.59668508287292
+amlsim10k,eight agents,NeighbourRisk as anchor,3,91.36357369523404,82.2265625
+amlsim10k,eight agents,"unconstrained, context, recency weights",3,93.08477076118902,74.42258340461933
+amlsim10k,eight agents,"non-negative, recency weights",3,93.84016756391746,88.20512820512822
+amlsim10k,eight agents,"unconstrained, context",4,93.72925542932468,81.54589371980676
+amlsim10k,eight agents,unconstrained,4,94.02788842564613,86.0655737704918
+amlsim10k,eight agents,"unconstrained, strong penalty (C = 0.01), context",4,93.52507651510928,91.06566200215283
+amlsim10k,eight agents,non-negative,4,93.95673144264808,92.17199558985666
+amlsim10k,eight agents,"non-negative, context",4,93.44766725060036,83.46456692913385
+amlsim10k,eight agents,equal-weight log-odds,4,91.60199805306928,86.57024793388429
+amlsim10k,eight agents,mean probability,4,92.08766940407224,92.1892189218922
+amlsim10k,eight agents,NeighbourRisk as anchor,4,91.81494868379193,81.14832535885168
+amlsim10k,eight agents,"unconstrained, context, recency weights",4,93.48534274202352,75.55555555555556
+amlsim10k,eight agents,"non-negative, recency weights",4,93.9106311798622,88.91235480464624
+amlsim10k,eight agents,"mean log-odds of three half-lives (2, 5, none)",0,93.77119917428509,89.40677966101694
+amlsim10k,eight agents,"mean log-odds of three half-lives (2, 5, none)",1,93.48913294269352,91.30434782608695
+amlsim10k,eight agents,"mean log-odds of three half-lives (2, 5, none)",2,94.37619612662674,92.18573046432616
+amlsim10k,eight agents,"mean log-odds of three half-lives (2, 5, none)",3,93.83623305803714,88.20512820512822
+amlsim10k,eight agents,"mean log-odds of three half-lives (2, 5, none)",4,93.909052536215,89.00634249471459
+amlsim10k,nine agents,"non-negative, recency weights",0,94.04771007083409,92.32456140350877
+amlsim10k,nine agents,"mean log-odds of three half-lives (2, 5, none)",0,94.04381372644808,92.223439211391
+amlsim10k,nine agents,"non-negative, recency weights",1,93.42370662218256,92.85714285714286
+amlsim10k,nine agents,"mean log-odds of three half-lives (2, 5, none)",1,93.42098793305928,92.85714285714286
+amlsim10k,nine agents,"non-negative, recency weights",2,94.73500499537433,92.6130099228225
+amlsim10k,nine agents,"mean log-odds of three half-lives (2, 5, none)",2,94.72787904260164,92.6130099228225
+amlsim10k,nine agents,"non-negative, recency weights",3,93.67921375021504,90.85037674919268
+amlsim10k,nine agents,"mean log-odds of three half-lives (2, 5, none)",3,93.67017764447318,90.73275862068964
+amlsim10k,nine agents,"non-negative, recency weights",4,93.93886035271592,91.02702702702705
+amlsim10k,nine agents,"mean log-odds of three half-lives (2, 5, none)",4,93.93989664798984,91.02702702702705
+amlsim10k,"eight agents, FullProfile on all views","non-negative, recency weights",0,93.61099606568304,89.5015906680806
+amlsim10k,"eight agents, FullProfile on all views","mean log-odds of three half-lives (2, 5, none)",0,93.60516970467532,89.59660297239915
+amlsim10k,"eight agents, FullProfile on all views","non-negative, recency weights",1,93.3339963260291,91.9158361018826
+amlsim10k,"eight agents, FullProfile on all views","mean log-odds of three half-lives (2, 5, none)",1,93.334238608076,89.67741935483872
+amlsim10k,"eight agents, FullProfile on all views","non-negative, recency weights",2,94.43489517489104,92.01349831271092
+amlsim10k,"eight agents, FullProfile on all views","mean log-odds of three half-lives (2, 5, none)",2,94.42972319188912,92.01349831271092
+amlsim10k,"eight agents, FullProfile on all views","non-negative, recency weights",3,93.88020387463452,89.14167528438469
+amlsim10k,"eight agents, FullProfile on all views","mean log-odds of three half-lives (2, 5, none)",3,93.87334014079345,89.14167528438469
+amlsim10k,"eight agents, FullProfile on all views","non-negative, recency weights",4,93.87757144775873,91.62132752992385
+amlsim10k,"eight agents, FullProfile on all views","mean log-odds of three half-lives (2, 5, none)",4,93.87860702796262,90.4608788853162
+amlsim10k,nine agents,half-life chosen by past loss,0,93.8133434976941,91.52173913043478
+amlsim10k,nine agents,fixed-share mixture of planner and agents,0,93.67162705737071,91.42236699239956
+amlsim10k,nine agents,boosted trees,0,93.9966384599011,86.28628628628628
+amlsim10k,nine agents,mean log-odds with boosted planner,0,94.43580519170928,91.81034482758622
+amlsim10k,nine agents,half-life chosen by past loss,1,93.24387924266746,92.65033407572383
+amlsim10k,nine agents,fixed-share mixture of planner and agents,1,93.15792915967594,92.73743016759776
+amlsim10k,nine agents,boosted trees,1,93.70327362563664,81.83556405353728
+amlsim10k,nine agents,mean log-odds with boosted planner,1,93.90900773331131,91.28094725511302
+amlsim10k,nine agents,half-life chosen by past loss,2,94.4826807175914,92.51101321585902
+amlsim10k,nine agents,fixed-share mixture of planner and agents,2,94.35628740068816,92.71523178807948
+amlsim10k,nine agents,boosted trees,2,94.23808590555385,82.13283442469599
+amlsim10k,nine agents,mean log-odds with boosted planner,2,94.96502639641358,93.58407079646015
+amlsim10k,nine agents,half-life chosen by past loss,3,93.3671975793856,90.4608788853162
+amlsim10k,nine agents,fixed-share mixture of planner and agents,3,93.27853040276366,90.73275862068964
+amlsim10k,nine agents,boosted trees,3,93.38524725189482,80.44280442804428
+amlsim10k,nine agents,mean log-odds with boosted planner,3,93.9818685088448,86.14157527417746
+amlsim10k,nine agents,half-life chosen by past loss,4,93.84170757999564,91.4036996735582
+amlsim10k,nine agents,fixed-share mixture of planner and agents,4,93.40447099603249,91.22426868905742
+amlsim10k,nine agents,boosted trees,4,94.07907585157504,83.55899419729207
+amlsim10k,nine agents,mean log-odds with boosted planner,4,94.2572456280585,92.65033407572383

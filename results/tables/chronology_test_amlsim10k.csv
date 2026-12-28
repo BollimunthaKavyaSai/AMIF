@@ -1,0 +1,55 @@
+data,agent,folds,scored,cases,changed,max_abs_change,identical
+amlsim10k,FullProfile,forward,3-4,19798,0,0.0,True
+amlsim10k,FullProfile,forward,5-5,9894,0,0.0,True
+amlsim10k,FullProfile,forward,6-6,9899,0,0.0,True
+amlsim10k,FullProfile,forward,7-7,9902,0,0.0,True
+amlsim10k,FullProfile,forward,8-8,9920,0,0.0,True
+amlsim10k,FullProfile,cyclic,step 4,9904,9904,0.9165393114089966,False
+amlsim10k,Transaction,forward,3-4,19798,0,0.0,True
+amlsim10k,Transaction,forward,5-5,9894,0,0.0,True
+amlsim10k,Transaction,forward,6-6,9899,0,0.0,True
+amlsim10k,Transaction,forward,7-7,9902,0,0.0,True
+amlsim10k,Transaction,forward,8-8,9920,0,0.0,True
+amlsim10k,Transaction,cyclic,step 4,9904,9904,0.8756969571113586,False
+amlsim10k,Neighbourhood,forward,3-4,19798,0,0.0,True
+amlsim10k,Neighbourhood,forward,5-5,9894,0,0.0,True
+amlsim10k,Neighbourhood,forward,6-6,9899,0,0.0,True
+amlsim10k,Neighbourhood,forward,7-7,9902,0,0.0,True
+amlsim10k,Neighbourhood,forward,8-8,9920,0,0.0,True
+amlsim10k,Neighbourhood,cyclic,step 4,9904,9904,0.2651205062866211,False
+amlsim10k,Temporal,forward,3-4,19798,0,0.0,True
+amlsim10k,Temporal,forward,5-5,9894,0,0.0,True
+amlsim10k,Temporal,forward,6-6,9899,0,0.0,True
+amlsim10k,Temporal,forward,7-7,9902,0,0.0,True
+amlsim10k,Temporal,forward,8-8,9920,0,0.0,True
+amlsim10k,Temporal,cyclic,step 4,9904,9904,0.7640738487243652,False
+amlsim10k,Actor,forward,3-4,19798,0,0.0,True
+amlsim10k,Actor,forward,5-5,9894,0,0.0,True
+amlsim10k,Actor,forward,6-6,9899,0,0.0,True
+amlsim10k,Actor,forward,7-7,9902,0,0.0,True
+amlsim10k,Actor,forward,8-8,9920,0,0.0,True
+amlsim10k,Actor,cyclic,step 4,9904,9904,0.7720099687576294,False
+amlsim10k,Graph,forward,3-4,19798,0,0.0,True
+amlsim10k,Graph,forward,5-5,9894,0,0.0,True
+amlsim10k,Graph,forward,6-6,9899,0,0.0,True
+amlsim10k,Graph,forward,7-7,9902,0,0.0,True
+amlsim10k,Graph,forward,8-8,9920,0,0.0,True
+amlsim10k,Graph,cyclic,step 4,9904,9904,0.8951773643493652,False
+amlsim10k,Anomaly,forward,3-4,19798,0,0.0,True
+amlsim10k,Anomaly,forward,5-5,9894,0,0.0,True
+amlsim10k,Anomaly,forward,6-6,9899,0,0.0,True
+amlsim10k,Anomaly,forward,7-7,9902,0,0.0,True
+amlsim10k,Anomaly,forward,8-8,9920,0,0.0,True
+amlsim10k,Anomaly,cyclic,step 4,9904,9904,0.86496901512146,False
+amlsim10k,NeighbourRisk,forward,3-4,19798,0,0.0,True
+amlsim10k,NeighbourRisk,forward,5-5,9894,0,0.0,True
+amlsim10k,NeighbourRisk,forward,6-6,9899,0,0.0,True
+amlsim10k,NeighbourRisk,forward,7-7,9902,0,0.0,True
+amlsim10k,NeighbourRisk,forward,8-8,9920,0,0.0,True
+amlsim10k,NeighbourRisk,cyclic,step 4,9904,9904,0.9153769612312317,False
+amlsim10k,CollectiveRisk,forward,3-4,19798,0,0.0,True
+amlsim10k,CollectiveRisk,forward,5-5,9894,0,0.0,True
+amlsim10k,CollectiveRisk,forward,6-6,9899,0,0.0,True
+amlsim10k,CollectiveRisk,forward,7-7,9902,0,0.0,True
+amlsim10k,CollectiveRisk,forward,8-8,9920,0,0.0,True
+amlsim10k,CollectiveRisk,cyclic,step 4,9904,9904,0.9010962247848511,False

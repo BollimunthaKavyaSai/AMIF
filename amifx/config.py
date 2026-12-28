@@ -10,16 +10,15 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PROJECT = ROOT.parent
-RAW_ELLIPTIC = Path(os.environ.get("AMIFX_ELLIPTIC", PROJECT / "AIMF_Project" / "primary_dataset"))
+RAW_ELLIPTIC = Path(os.environ.get("AMIFX_ELLIPTIC", ROOT / "data" / "elliptic"))
 RAW_AMLSIM = {
-    "amlsim10k": Path(os.environ.get("AMIFX_AMLSIM10K", PROJECT / "AIMF_Project" / "10Kvertices-1Medges")),
-    "amlsim100k": Path(os.environ.get("AMIFX_AMLSIM100K", PROJECT / "AIMF_Project" / "100Kvertices-10Medges")),
+    "amlsim10k": Path(os.environ.get("AMIFX_AMLSIM10K", ROOT / "data" / "amlsim10k")),
+    "amlsim100k": Path(os.environ.get("AMIFX_AMLSIM100K", ROOT / "data" / "amlsim100k")),
 }
-CACHE = ROOT / "cache"
-RESULTS = ROOT / "results"
-PRED_DIR = RESULTS / "predictions"
-TABLES = RESULTS / "tables"
+CACHE = Path(os.environ.get("AMIFX_CACHE", ROOT / "cache"))
+RESULTS = Path(os.environ.get("AMIFX_RESULTS", ROOT / "results"))
+PRED_DIR = RESULTS / os.environ.get("AMIFX_PRED_DIR", "predictions")
+TABLES = RESULTS / os.environ.get("AMIFX_TABLES", "tables")
 FIGURES = RESULTS / "figures"
 for _d in (CACHE, RESULTS, PRED_DIR, TABLES, FIGURES):
     _d.mkdir(parents=True, exist_ok=True)
@@ -53,7 +52,7 @@ class Split:
 
 
 SPLITS = {
-    # main split = conference / journal split (train 1-30, val 31-35, test 36-49)
+    # main split (train 1-30, val 31-35, test 36-49)
     "elliptic": {
         "main": Split("main", 30, 36, 49),
         "early": Split("early", 22, 28, 49),
@@ -111,9 +110,16 @@ FEEDBACK = {f.name: f for f in [
     Feedback("noise30", fn_rate=0.30, fp_rate=0.10),
     # realistic combination: two-step delay, 10% review budget + 1% random audit, noisy analysts
     Feedback("realistic", delay=2, budget=0.10, audit=0.01, fn_rate=0.10, fp_rate=0.02),
+    # one factor changed at a time around "realistic", and separate / pairwise components
+    *[Feedback(f"r-delay{d}", d, .10, .01, .10, .02) for d in (0, 1, 3, 5)],
+    *[Feedback(f"r-budget{int(100 * b)}", 2, b, .01, .10, .02) for b in (.01, .05, .20)],
+    *[Feedback(f"r-audit{int(100 * a)}", 2, .10, a, .10, .02) for a in (0., .02, .05)],
+    *[Feedback(f"r-fn{int(100 * f)}", 2, .10, .01, f, .02) for f in (0., .05, .20)],
+    *[Feedback(f"r-fp{int(100 * f)}", 2, .10, .01, .10, f) for f in (0., .05, .10)],
+    Feedback("delay2-budget10", delay=2, budget=0.10, audit=0.01),
     Feedback("none"),  # placeholder name for the static (no-feedback) protocol
 ]}
 
-AGENTS = ["FullProfile", "Transaction", "Neighbourhood", "Temporal", "Actor", "Graph", "Anomaly", "NeighbourRisk"]
+AGENTS = ["FullProfile", "Transaction", "Neighbourhood", "Temporal", "Actor", "Graph", "Anomaly", "NeighbourRisk", "CollectiveRisk"]
 TIER1 = ["FullProfile", "Transaction", "Temporal"]
 TIER2 = [a for a in AGENTS if a not in TIER1]

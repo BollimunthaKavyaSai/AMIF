@@ -1,6 +1,6 @@
 """Meta-planner (fusion), decision threshold and two-tier gate.
 
-The planner is, honestly named, a stacked-generalisation layer (Wolpert, 1992): an
+The planner is a stacked-generalisation layer (Wolpert, 1992): an
 L2-regularised logistic regression over the log-odds of the member models, optionally
 with case-context features. It is fitted only on *out-of-sample* member predictions of
 cases whose (observed) labels were available at fitting time.
@@ -12,9 +12,8 @@ log-odds of case i, measured against the average history case,
 
 is exactly the interventional Shapley value of member j (Lundberg & Lee, 2017, linear
 model case). Contributions + baseline log-odds sum exactly to the case's log-odds.
-The earlier manuscript reported un-centred terms beta_j*logit(r_ij) and a raw context
-term gamma^T z, which is why a "context" term of +1.21 appeared to dominate. Here the
-context block is centred too (z is standardised on the history, so E[z]=0).
+Un-centred terms beta_j*logit(r_ij) are not attributions, so both the agent terms and the
+context block are centred (z is standardised on the history, so E[z]=0).
 """
 from __future__ import annotations
 
@@ -55,6 +54,12 @@ class Planner:
             self.mu_z, self.sd_z = Z.mean(0), Z.std(0) + 1e-6
         if self.kind == "anchor":
             return self._fit_anchor(P, y, Z, w)
+        if self.kind == "nonneg":
+            return self._fit_nonneg(P, y, Z, w)
+        if self.kind == "equal":                       # fixed weights; coefficients are recorded for the logs only
+            from types import SimpleNamespace
+            k = len(self.mu_l)
+            self.lr = SimpleNamespace(coef_=(self.sd_l / k)[None, :], intercept_=np.array([self.mu_l.mean()]))
         if self.kind != "learned":
             return self
         if len(np.unique(y)) < 2:
@@ -62,6 +67,23 @@ class Planner:
             return self
         self.kind_fallback = False
         self.lr = LogisticRegression(C=self.C, max_iter=1000).fit(self._design(P, Z), y, sample_weight=w)
+        return self
+
+    # --- non-negative stacking (Breiman, 1996): the ridge-logistic planner with agent weights >= 0; context terms are free
+    def _fit_nonneg(self, P, y, Z, w):
+        from scipy.optimize import minimize
+        self.kind_fallback = len(np.unique(y)) < 2
+        if self.kind_fallback:
+            return self
+        X = self._design(P, Z); k = X.shape[1]; w = np.ones(len(y)) if w is None else w
+
+        def f(b):
+            z = X @ b[:k] + b[k]; g = w * (sigmoid(z) - y)
+            return (w * (np.logaddexp(0, z) - y * z)).sum() + (b[:k] ** 2).sum() / (2 * self.C), np.r_[X.T @ g + b[:k] / self.C, g.sum()]
+        b = minimize(f, np.zeros(k + 1), jac=True, method="L-BFGS-B", options=dict(maxiter=2000),
+                     bounds=[(0, None)] * P.shape[1] + [(None, None)] * (k - P.shape[1] + 1)).x
+        self.lr = LogisticRegression(); self.lr.classes_ = np.array([0, 1])
+        self.lr.coef_, self.lr.intercept_ = b[None, :k], b[k:]
         return self
 
     # --- anchored planner: offset = log-odds of the anchor member (column 0), shrunken corrections
@@ -87,7 +109,7 @@ class Planner:
     def score(self, P, Z=None):
         if self.kind == "anchor":
             return sigmoid(logit(P[:, 0]) + self._design(P, Z)[:, 1:] @ self.b[:-1] + self.b[-1])
-        if self.kind == "equal" or (getattr(self, "kind_fallback", False) and self.kind != "anchor"):  # AMIF-style fixed fusion
+        if self.kind == "equal" or (getattr(self, "kind_fallback", False) and self.kind != "anchor"):  # equal-weight fixed fusion
             return sigmoid(logit(P).mean(1))
         if self.kind == "mean_prob":
             return P.mean(1)
@@ -116,6 +138,15 @@ class Planner:
             psi = np.zeros((len(P), 0))
         base = self.lr.intercept_[0]          # the design is centred on the history, so the baseline is the intercept
         return phi, psi, float(base)
+
+
+HALF_LIFE = 5.0
+
+
+def fit_final(P, y, steps, t, kind="nonneg", decay=True, context=False, Z=None, **kw):
+    """The reported planner: non-negative agent weights, no context terms, recency weights with a half-life of 5 steps."""
+    w = 0.5 ** ((t - 1 - np.asarray(steps)).clip(min=0) / HALF_LIFE) if decay else None
+    return Planner(kind, context, **kw).fit(P, y, Z if context else None, w=w)
 
 
 def best_f1_threshold(y, s):

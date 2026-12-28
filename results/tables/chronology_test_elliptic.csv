@@ -1,0 +1,55 @@
+data,agent,folds,scored,cases,changed,max_abs_change,identical
+elliptic,FullProfile,forward,6-10,4603,0,0.0,True
+elliptic,FullProfile,forward,11-15,3046,0,0.0,True
+elliptic,FullProfile,forward,16-20,3375,0,0.0,True
+elliptic,FullProfile,forward,21-25,5311,0,0.0,True
+elliptic,FullProfile,forward,26-30,2705,0,0.0,True
+elliptic,FullProfile,cyclic,step 16,530,530,0.6848769187927246,False
+elliptic,Transaction,forward,6-10,4603,0,0.0,True
+elliptic,Transaction,forward,11-15,3046,0,0.0,True
+elliptic,Transaction,forward,16-20,3375,0,0.0,True
+elliptic,Transaction,forward,21-25,5311,0,0.0,True
+elliptic,Transaction,forward,26-30,2705,0,0.0,True
+elliptic,Transaction,cyclic,step 16,530,530,0.8669271469116211,False
+elliptic,Neighbourhood,forward,6-10,4603,0,0.0,True
+elliptic,Neighbourhood,forward,11-15,3046,0,0.0,True
+elliptic,Neighbourhood,forward,16-20,3375,0,0.0,True
+elliptic,Neighbourhood,forward,21-25,5311,0,0.0,True
+elliptic,Neighbourhood,forward,26-30,2705,0,0.0,True
+elliptic,Neighbourhood,cyclic,step 16,530,530,0.9253679513931274,False
+elliptic,Temporal,forward,6-10,4603,0,0.0,True
+elliptic,Temporal,forward,11-15,3046,0,0.0,True
+elliptic,Temporal,forward,16-20,3375,0,0.0,True
+elliptic,Temporal,forward,21-25,5311,0,0.0,True
+elliptic,Temporal,forward,26-30,2705,0,0.0,True
+elliptic,Temporal,cyclic,step 16,530,530,0.966913104057312,False
+elliptic,Actor,forward,6-10,4603,0,0.0,True
+elliptic,Actor,forward,11-15,3046,0,0.0,True
+elliptic,Actor,forward,16-20,3375,0,0.0,True
+elliptic,Actor,forward,21-25,5311,0,0.0,True
+elliptic,Actor,forward,26-30,2705,0,0.0,True
+elliptic,Actor,cyclic,step 16,530,530,0.6924437284469604,False
+elliptic,Graph,forward,6-10,4603,0,0.0,True
+elliptic,Graph,forward,11-15,3046,0,0.0,True
+elliptic,Graph,forward,16-20,3375,0,0.0,True
+elliptic,Graph,forward,21-25,5311,0,0.0,True
+elliptic,Graph,forward,26-30,2705,0,0.0,True
+elliptic,Graph,cyclic,step 16,530,530,0.7128716707229614,False
+elliptic,Anomaly,forward,6-10,4603,0,0.0,True
+elliptic,Anomaly,forward,11-15,3046,0,0.0,True
+elliptic,Anomaly,forward,16-20,3375,0,0.0,True
+elliptic,Anomaly,forward,21-25,5311,0,0.0,True
+elliptic,Anomaly,forward,26-30,2705,0,0.0,True
+elliptic,Anomaly,cyclic,step 16,530,530,0.9537578821182251,False
+elliptic,NeighbourRisk,forward,6-10,4603,0,0.0,True
+elliptic,NeighbourRisk,forward,11-15,3046,0,0.0,True
+elliptic,NeighbourRisk,forward,16-20,3375,0,0.0,True
+elliptic,NeighbourRisk,forward,21-25,5311,0,0.0,True
+elliptic,NeighbourRisk,forward,26-30,2705,0,0.0,True
+elliptic,NeighbourRisk,cyclic,step 16,530,530,0.9045350551605225,False
+elliptic,CollectiveRisk,forward,6-10,4603,0,0.0,True
+elliptic,CollectiveRisk,forward,11-15,3046,0,0.0,True
+elliptic,CollectiveRisk,forward,16-20,3375,0,0.0,True
+elliptic,CollectiveRisk,forward,21-25,5311,0,0.0,True
+elliptic,CollectiveRisk,forward,26-30,2705,0,0.0,True
+elliptic,CollectiveRisk,cyclic,step 16,530,530,0.9286511540412903,False
