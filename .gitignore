@@ -1,9 +1,9 @@
 # data and regenerable outputs (see README)
-data/
-cache/
-results/predictions/
-results/predictions_cyclic/
-logs/
+/data/
+/cache/
+/results/predictions/
+/results/predictions_cyclic/
+/logs/
 __pycache__/
 *.pyc
 .ipynb_checkpoints/
